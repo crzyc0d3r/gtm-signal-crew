@@ -1,10 +1,8 @@
-# GTM Signal Crew
+# Ranking go-to-market signals with CrewAI
 
-A three-agent go-to-market intelligence pipeline built on
-[CrewAI](https://github.com/crewAIInc/crewAI). The agents share one retrieval tool:
-a remote [MCP](https://modelcontextprotocol.io/) server that fronts a web-knowledge
-index with separate `news` and `people` scopes. A [Streamlit](https://streamlit.io/)
-UI shows each stage finishing and renders the ranked contact cards.
+Rank contacts from recent news and people records. Three [CrewAI](https://github.com/crewAIInc/crewAI) agents share a remote [MCP](https://modelcontextprotocol.io/) search tool with `news` and `people` scopes. The [Streamlit](https://streamlit.io/) app shows progress and displays the ranked results.
+
+[Run the project](#run) · [Code map](#code-map)
 
 1. **Signal Hunter** queries the `news` scope for trigger events at a list of target
    companies inside a time window: leadership hires, funding rounds, product launches,
@@ -72,19 +70,7 @@ signals and profiles for a deterministic ranking and overlays the strategist's l
 with `pipeline.apply_outreach_drafts`. Demo mode skips the crew and feeds
 `demo_data` straight into the same pipeline functions.
 
-```mermaid
-flowchart LR
-    U[run.py / app.py] --> C[build_crew<br/>Process.sequential]
-    C --> A1[Signal Hunter]
-    A1 -->|"search(scope=news, from_date=now-30d)"| M[(remote MCP server)]
-    A1 -->|SignalList| A2[People Enricher]
-    A2 -->|"search(scope=people)"| M
-    A2 -->|ProfileList| A3[Outreach Strategist<br/>no tools]
-    A3 -->|OutreachDraftList| P[pipeline.finalize<br/>merge, rank, overlay lines]
-    P --> R[ranked ContactList]
-    D[demo_data fixtures] -.DEMO_MODE.-> P
-    R --> UI[terminal list / Streamlit cards]
-```
+![Ranking go-to-market signals with CrewAI · Architecture and data flow](docs/architecture.svg)
 
 ## Run
 
@@ -169,11 +155,11 @@ rejects them.
 
 ## Ranking
 
-* **recency** = `1 - days_since / (window_days + 1)`, clamped at 0 outside the window
+* **Recency** is $`1 - d/(w+1)`$ for a signal $`d`$ days old in a $`w`$-day window. It falls to zero outside that window.
   (a signal on the last day of the window still scores above zero).
 * **seniority** from the current title: C-level 1.0, EVP/SVP 0.85, VP 0.7,
   director/head 0.55, manager/lead 0.35, otherwise 0.2.
-* `score = recency x seniority`; ties broken by newer signal, then name. A person named
+* The score is $`\mathrm{recency}\times\mathrm{seniority}`$. Ties favor newer signals, then sort by name. A person named
   in several signals keeps the best-scoring one. When the people scope has no profile,
   the title is inferred from the headline ("... hires Jane Doe as Head of Partnerships")
   and the card says so.
